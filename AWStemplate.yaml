@@ -56,13 +56,13 @@ Parameters:
       - d2.2xlarge
       - d2.4xlarge
       - d2.8xlarge
-    Default: t3.small
+    Default: t2.micro
     ConstraintDescription: must be a valid EC2 instance type.
 
   SSHLocation:
     Description: The IP address range that can be used to SSH to the EC2 instances
     Type: String
-    Default: 192.168.1.0/0
+    Default: 0.0.0.0/0
     MinLength: 9
     MaxLength: 18
     AllowedPattern: (\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/(\d{1,2})
@@ -83,24 +83,8 @@ Resources:
       SubnetId: !Select
         - 0
         - !Ref Subnets
-      SecurityGroupIds:
-        - !GetAtt InstanceSecurityGroup.GroupId
       KeyName: !Ref KeyName
       ImageId: !Ref LatestAmiId
-
-  InstanceSecurityGroup:
-    Type: AWS::EC2::SecurityGroup
-    Metadata:
-      guard:
-        SuppressedRules:
-          - INCOMING_SSH_DISABLED
-    Properties:
-      GroupDescription: Enable SSH access via port 22
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 22
-          ToPort: 22
-          CidrIp: !Ref SSHLocation
 
 Outputs:
   InstanceId:

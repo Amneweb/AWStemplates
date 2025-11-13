@@ -9,12 +9,8 @@ Parameters:
   InstanceType:
     Description: "EC2 instance type"
     Type: String
-    Default: t2.micro
     AllowedValues:
       - t2.micro
-      - t3.micro
-      - t3.small
-      - t3.medium
     ConstraintDescription: "must be a valid EC2 instance type."
 
   VpcId:
@@ -40,6 +36,7 @@ Resources:
   EC2Instance:
     Type: "AWS::EC2::Instance"
     Properties:
+      InstanceName: MyCoderInstance
       InstanceType: !Ref InstanceType
       KeyName: !Ref KeyName
       SubnetId: !Ref SubnetId
@@ -48,11 +45,11 @@ Resources:
       ImageId: !Ref LatestAmiId
       Tags:
         - Key: Name
-          Value: MyCFInstance
+          Value: MyCoderInstance
 
   LatestAmiId:
     Type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>"
-    Default: "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+    Value: "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 
 Outputs:
   InstanceId:
