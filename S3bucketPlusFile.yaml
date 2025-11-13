@@ -1,0 +1,95 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Create an S3 bucket and upload a simple index.html with 'Hello World'"
+
+Resources:
+  MyBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "cf-hello-world-${AWS::AccountId}-${AWS::Region}"
+      AccessControl: PublicRead
+      WebsiteConfiguration:
+        IndexDocument: index.html
+
+  MyBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MyBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicReadGetObject
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${MyBucket.Arn}/*"
+
+  HelloWorldFile:
+    Type: Custom::S3PutObject
+    Properties:
+      ServiceToken: !GetAtt S3UploaderFunction.Arn
+      BucketName: !Ref MyBucket
+      Key: index.html
+      ContentType: text/html
+      Body: |
+        <html>
+          <head><title>Hello World</title></head>
+          <body><h1>Hello World</h1></body>
+        </html>
+
+  S3UploaderFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 30
+      Role: !GetAtt S3UploaderRole.Arn
+      Code:
+        ZipFile: |
+          import boto3
+          import cfnresponse
+
+          def handler(event, context):
+              s3 = boto3.client('s3')
+              props = event['ResourceProperties']
+              try:
+                  if event['RequestType'] in ('Create', 'Update'):
+                      s3.put_object(
+                          Bucket=props['BucketName'],
+                          Key=props['Key'],
+                          Body=props['Body'],
+                          ContentType=props['ContentType']
+                      )
+                  elif event['RequestType'] == 'Delete':
+                      s3.delete_object(Bucket=props['BucketName'], Key=props['Key'])
+                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {})
+              except Exception as e:
+                  print(e)
+                  cfnresponse.send(event, context, cfnresponse.FAILED, {})
+
+  S3UploaderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: S3UploadPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "${MyBucket.Arn}/*"
+
+Outputs:
+  WebsiteURL:
+    Description: "URL of the website"
+    Value: !GetAtt MyBucket.WebsiteURL
